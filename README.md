@@ -11,7 +11,7 @@ to fix it**.
 
 ## Features
 
-- **Upload a `.zip` project or a single `.py` file**, or **paste Python code** to test it live.
+- **Upload a `.zip` project or a single `.py` file**, **paste a public GitHub repository URL**, or **paste Python code** to test it live.
 - Automatically ignores `venv`, `.venv`, `__pycache__`, `.git`, `node_modules`, `site-packages`, etc.
 - Analyzes every function and class method (`Class.method`); files with no functions are scored as one
   module-level unit.

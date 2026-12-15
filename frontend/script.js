@@ -146,6 +146,7 @@ def chunk(items: list, size: int) -> list[list]:
   $$(".tab").forEach((tab) => tab.addEventListener("click", () => {
     $$(".tab").forEach((t) => t.classList.toggle("active", t === tab));
     $("#tab-upload").classList.toggle("hidden", tab.dataset.tab !== "upload");
+    $("#tab-github").classList.toggle("hidden", tab.dataset.tab !== "github");
     $("#tab-paste").classList.toggle("hidden", tab.dataset.tab !== "paste");
     hideError();
   }));
@@ -187,8 +188,9 @@ def chunk(items: list, size: int) -> list[list]:
   $("#file-clear").addEventListener("click", (e) => { e.preventDefault(); clearFile(); });
 
   // ---------- API calls ----------
-  async function postAnalysis(url, options, label) {
+  async function postAnalysis(url, options, label, loadingTitle = "Analyzing code...") {
     hideError();
+    $(".loading-title").textContent = loadingTitle;
     setLoading(true);
     try {
       const res = await fetch(url, options);
@@ -196,7 +198,7 @@ def chunk(items: list, size: int) -> list[list]:
       try { data = await res.json(); } catch { throw new Error(`Server returned ${res.status} ${res.statusText}`); }
       if (!res.ok || data.error) throw new Error(data.error || `Request failed (${res.status})`);
       lastReport = data;
-      renderReport(data, label);
+      renderReport(data, data.meta?.source || label);
     } catch (err) {
       showError(err.message || String(err));
     } finally {
@@ -224,6 +226,23 @@ def chunk(items: list, size: int) -> list[list]:
       showError(err.message);
     }
   });
+
+  const ghUrlInput = $("#github-url");
+  const ghBranchInput = $("#github-branch");
+  function analyzeGithub() {
+    const url = ghUrlInput.value.trim();
+    const branch = ghBranchInput.value.trim();
+    if (!url) { showError("Enter a public GitHub repository URL first."); return; }
+    postAnalysis("/api/analyze-github", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, branch: branch || undefined }),
+    }, url, "Fetching GitHub repository & analyzing code...");
+  }
+  $("#btn-analyze-github").addEventListener("click", analyzeGithub);
+  [ghUrlInput, ghBranchInput].forEach((inp) => inp.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); analyzeGithub(); }
+  }));
 
   const codeInput = $("#code-input");
   $("#btn-analyze-code").addEventListener("click", () => {
@@ -262,7 +281,7 @@ def chunk(items: list, size: int) -> list[list]:
   // ---------- UI state helpers ----------
   function setLoading(on) {
     $("#loading").classList.toggle("hidden", !on);
-    $$("#btn-analyze-file, #btn-analyze-code, #btn-sample").forEach((b) => {
+    $$("#btn-analyze-file, #btn-analyze-github, #btn-analyze-code, #btn-sample").forEach((b) => {
       if (on) b.disabled = true;
       else b.disabled = b.id === "btn-analyze-file" ? !selectedFile : false;
     });
@@ -343,9 +362,9 @@ def chunk(items: list, size: int) -> list[list]:
     const sub = file.error
       ? `<span>${file.loc} lines</span><span>parse error</span>`
       : `<span>${file.loc} lines</span><span>${file.function_count} unit(s)</span>` +
-        (file.high_risk_count ? `<span class="h">${file.high_risk_count} high</span>` : "") +
-        (file.medium_risk_count ? `<span class="m">${file.medium_risk_count} medium</span>` : "") +
-        (file.safe_count ? `<span class="s">${file.safe_count} safe</span>` : "");
+      (file.high_risk_count ? `<span class="h">${file.high_risk_count} high</span>` : "") +
+      (file.medium_risk_count ? `<span class="m">${file.medium_risk_count} medium</span>` : "") +
+      (file.safe_count ? `<span class="s">${file.safe_count} safe</span>` : "");
 
     const body = file.error
       ? `<div class="file-error">! ${esc(file.error)}</div>`

@@ -2,18 +2,23 @@
 DevInsight - Flask backend.
 
 Serves the dashboard frontend and exposes the defect-prediction API:
-    POST /api/analyze-zip   (multipart field "file": .zip project or single .py file)
-    POST /api/analyze-code  (JSON {"code": "...", "filename": "optional.py"} or form field "code")
-    GET  /api/health        (model status)
-    GET  /api/model-info    (training results & feature metadata)
+    POST /api/analyze-zip    (multipart field "file": .zip project or single .py file)
+    POST /api/analyze-github (JSON {"url": "https://github.com/owner/repo", "branch": "optional"})
+    POST /api/analyze-code   (JSON {"code": "...", "filename": "optional.py"} or form field "code")
+    GET  /api/health         (model status)
+    GET  /api/model-info     (training results & feature metadata)
 """
 
 from __future__ import annotations
 
 import io
 import os
+import re
 import sys
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
@@ -204,6 +209,155 @@ def analyze_zip():
         return _run_analysis(files, filename, stats)
 
     return _error("Unsupported file type. Please upload a .zip project or a .py file.")
+
+
+_GH_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_GH_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
+GITHUB_TIMEOUT_SEC = 25
+
+
+def _parse_github_url(raw_url: str, branch_override: str | None = None) -> tuple[str, str, str | None]:
+    """Validate and extract (owner, repo, branch) from a public GitHub URL or 'owner/repo'."""
+    text = (raw_url or "").strip()
+    if not text:
+        raise ValueError("Please enter a public GitHub repository URL (e.g., https://github.com/owner/repo).")
+
+    # Allow shorthand 'owner/repo'
+    if "://" not in text and not text.lower().startswith("github.com/"):
+        if text.count("/") == 1 and _GH_NAME_RE.match(text.split("/")[0]) and _GH_NAME_RE.match(text.split("/")[1].removesuffix(".git")):
+            text = f"https://github.com/{text}"
+        else:
+            raise ValueError("Invalid GitHub URL. Use https://github.com/owner/repo or owner/repo.")
+    elif text.lower().startswith("github.com/"):
+        text = "https://" + text
+
+    parsed = urllib.parse.urlparse(text)
+    if parsed.scheme not in ("http", "https") or parsed.netloc.lower() not in ("github.com", "www.github.com"):
+        raise ValueError("Only public github.com repository URLs are supported.")
+
+    parts = [p for p in parsed.path.split("/") if p]
+    if len(parts) < 2:
+        raise ValueError("GitHub URL must include both owner and repository name (github.com/owner/repo).")
+
+    owner = parts[0]
+    repo = parts[1].removesuffix(".git")
+    branch = None
+    if len(parts) >= 4 and parts[2] == "tree":
+        branch = "/".join(parts[3:])
+
+    if branch_override and branch_override.strip():
+        branch = branch_override.strip()
+
+    if not _GH_NAME_RE.match(owner) or not _GH_NAME_RE.match(repo) or owner in (".", "..") or repo in (".", ".."):
+        raise ValueError("Invalid GitHub owner or repository name.")
+    if branch and (not _GH_BRANCH_RE.match(branch) or ".." in branch or branch.startswith("/")):
+        raise ValueError("Invalid branch name.")
+
+    return owner, repo, branch
+
+
+def _download_github_zip(owner: str, repo: str, branch: str | None) -> tuple[bytes, str]:
+    """Download a public GitHub repo zip into memory with strict size and timeout caps."""
+    q_owner = urllib.parse.quote(owner, safe="")
+    q_repo = urllib.parse.quote(repo, safe="")
+
+    candidates: list[tuple[str, str]] = []
+    if branch:
+        q_branch = urllib.parse.quote(branch, safe="/")
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/{q_branch}", branch))
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/tags/{q_branch}", branch))
+    else:
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/main", "main"))
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/master", "master"))
+        candidates.append((f"https://api.github.com/repos/{q_owner}/{q_repo}/zipball", "default"))
+
+    headers = {"User-Agent": "DevInsight-Analyzer/1.0"}
+    last_status: int | None = None
+
+    for url, used_branch in candidates:
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=GITHUB_TIMEOUT_SEC) as resp:
+                buf = io.BytesIO()
+                downloaded = 0
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    downloaded += len(chunk)
+                    if downloaded > MAX_UPLOAD_BYTES:
+                        raise OverflowError(
+                            f"Repository archive exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit."
+                        )
+                    buf.write(chunk)
+                return buf.getvalue(), used_branch
+        except urllib.error.HTTPError as exc:
+            last_status = exc.code
+            if exc.code == 404:
+                continue
+            if exc.code == 403:
+                raise RuntimeError("GitHub rate limit reached or repository is private.") from exc
+            raise RuntimeError(f"GitHub returned HTTP {exc.code} while fetching the repository.") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(f"Could not reach GitHub: {exc.reason}") from exc
+
+    if last_status == 404:
+        if branch:
+            raise FileNotFoundError(f"Repository '{owner}/{repo}' or branch '{branch}' not found (or repository is private).")
+        raise FileNotFoundError(f"Repository '{owner}/{repo}' not found (or repository is private).")
+    raise RuntimeError("Failed to download repository archive from GitHub.")
+
+
+def _strip_zip_root(files: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Strip GitHub's auto-prepended '<repo>-<branch>/' folder prefix from zip paths."""
+    if not files:
+        return files
+    roots = {PurePosixPath(p).parts[0] for p, _ in files if len(PurePosixPath(p).parts) > 1}
+    if len(roots) == 1:
+        cleaned = []
+        for p, src in files:
+            parts = PurePosixPath(p).parts
+            cleaned.append(("/".join(parts[1:]) if len(parts) > 1 else p, src))
+        return cleaned
+    return files
+
+
+@app.post("/api/analyze-github")
+def analyze_github():
+    payload = request.get_json(silent=True) or {}
+    raw_url = payload.get("url") if payload else request.form.get("url")
+    branch_override = payload.get("branch") if payload else request.form.get("branch")
+
+    try:
+        owner, repo, branch = _parse_github_url(raw_url or "", branch_override)
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+    try:
+        data, used_branch = _download_github_zip(owner, repo, branch)
+    except OverflowError as exc:
+        return _error(str(exc), 413)
+    except FileNotFoundError as exc:
+        return _error(str(exc), 404)
+    except RuntimeError as exc:
+        return _error(str(exc), 502)
+
+    try:
+        files, stats = _collect_from_zip(data)
+    except zipfile.BadZipFile:
+        return _error("GitHub returned an invalid archive. Please check the repository URL.", 502)
+    except ValueError as exc:
+        return _error(str(exc), 413)
+
+    if not files:
+        return _error(
+            f"No Python (.py) files found in {owner}/{repo} "
+            f"(ignored folders: {', '.join(sorted(IGNORED_DIRS))})."
+        )
+
+    files = _strip_zip_root(files)
+    label = f"github:{owner}/{repo}" + (f" ({used_branch})" if used_branch != "default" else "")
+    return _run_analysis(files, label, stats)
 
 
 @app.post("/api/analyze-code")
