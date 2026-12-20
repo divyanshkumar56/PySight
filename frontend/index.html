@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DevInsight &mdash; Python Code Analyzer</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("devinsight-theme");
+        if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -20,8 +31,14 @@
         <a href="#analyze">Analyze</a>
         <a href="#results" id="nav-results" class="hidden">Results</a>
       </nav>
-      <div class="model-status" id="model-status" title="Analyzer status">
-        <span class="dot"></span><span class="label">Connecting...</span>
+      <div class="topbar-right">
+        <div class="model-status" id="model-status" title="Analyzer status">
+          <span class="dot"></span><span class="label">Connecting...</span>
+        </div>
+        <button class="theme-toggle" id="theme-toggle" type="button" title="Switch theme" aria-label="Switch color theme">
+          <svg class="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" /></svg>
+        </button>
       </div>
     </div>
   </header>

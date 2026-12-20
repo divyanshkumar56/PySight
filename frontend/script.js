@@ -125,6 +125,17 @@ def chunk(items: list, size: int) -> list[list]:
   let lastReport = null;
   let currentFilter = "all";
 
+  // ---------- Theme toggle ----------
+  const themeBtn = $("#theme-toggle");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+      const next = cur === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      try { localStorage.setItem("devinsight-theme", next); } catch {}
+    });
+  }
+
   // ---------- Analyzer status ----------
   async function checkHealth() {
     const el = $("#model-status");
