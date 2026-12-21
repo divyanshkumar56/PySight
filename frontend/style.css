@@ -1568,7 +1568,7 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 }
 
 .mini {
-  width: 108px;
+  width: 136px;
 }
 
 .mini-bar {
@@ -1589,6 +1589,7 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   color: var(--muted);
   margin-top: 3px;
   text-align: right;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1787,11 +1788,11 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 }
 
 .metric.warn {
-  background: var(--medium-bg);
+  background: linear-gradient(var(--medium-bg), var(--medium-bg)), var(--panel);
 }
 
 .metric.bad {
-  background: var(--high-bg);
+  background: linear-gradient(var(--high-bg), var(--high-bg)), var(--panel);
 }
 
 .metric-key {
