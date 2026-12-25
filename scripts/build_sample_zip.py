@@ -22,7 +22,7 @@ def main() -> None:
         # These must be ignored by the analyzer:
         zf.writestr("sample_project/venv/lib/site_helper.py", "def ignored():\n    return 'venv code is skipped'\n")
         zf.writestr("sample_project/__pycache__/README.txt", "compiled cache - ignored\n")
-        zf.writestr("sample_project/README.md", "# Sample project for DevInsight\n")
+        zf.writestr("sample_project/README.md", "# Sample project for PySight\n")
     print(f"Wrote {OUT}")
     with zipfile.ZipFile(OUT) as zf:
         for name in zf.namelist():

@@ -1,5 +1,5 @@
 """
-DevInsight - Radon metric extractor, defect predictor and diagnostics engine.
+PySight - Radon metric extractor, defect predictor and diagnostics engine.
 
 Analyzes Python source code function-by-function (or the module as a whole when
 it contains no functions), extracts the 15 Radon metrics expected by the trained
@@ -75,7 +75,7 @@ def load_model(path: str | os.PathLike | None = None):
     """Load the trained RandomForestClassifier from disk with joblib."""
     import joblib
 
-    model_path = Path(path or os.environ.get("DEVINSIGHT_MODEL", DEFAULT_MODEL_PATH))
+    model_path = Path(path or os.environ.get("PYSIGHT_MODEL") or os.environ.get("DEVINSIGHT_MODEL") or DEFAULT_MODEL_PATH)
     if not model_path.exists():
         raise FileNotFoundError(f"Model file not found: {model_path}")
     with warnings.catch_warnings():

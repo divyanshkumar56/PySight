@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DevInsight &mdash; Python Code Analyzer</title>
+  <title>PySight &mdash; Python Code Analyzer</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem("devinsight-theme");
+        var saved = localStorage.getItem("pysight-theme");
         if (saved === "light" || saved === "dark") document.documentElement.setAttribute("data-theme", saved);
       } catch (e) {}
     })();
@@ -25,7 +25,7 @@
         <span class="brand-logo" aria-hidden="true">
           <svg viewBox="0 0 32 32"><path d="M6 8l7 8-7 8" /><path d="M16 24h10" /></svg>
         </span>
-        <span class="brand-text">Dev<span>Insight</span></span>
+        <span class="brand-text">Py<span>Sight</span></span>
       </a>
       <nav class="nav">
         <a href="#analyze">Analyze</a>
@@ -50,7 +50,7 @@
         <span class="eyebrow">ML-powered static analysis</span>
         <h1>Find defect-prone Python code <em>before</em> it ships.</h1>
         <p>
-          DevInsight analyzes every function in your Python project using AST and Radon complexity metrics to
+          PySight analyzes every function in your Python project using AST and Radon complexity metrics to
           predict defect risk &mdash; then tells you <strong>why</strong> code was flagged and <strong>how</strong> to fix it.
         </p>
       </div>
@@ -250,7 +250,7 @@
   </main>
 
   <footer class="footer">
-    <div class="container">DevInsight &mdash; Static Python Defect &amp; Code Quality Analyzer</div>
+    <div class="container">PySight &mdash; Static Python Defect &amp; Code Quality Analyzer</div>
   </footer>
 
   <script src="script.js"></script>

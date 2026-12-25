@@ -1,6 +1,6 @@
-# DevInsight — Software Defect Prediction for Python
+# PySight — Software Defect Prediction for Python
 
-DevInsight scans Python projects **function by function**, extracts the 15 calibrated Radon + AST software
+PySight scans Python projects **function by function**, extracts the 15 calibrated Radon + AST software
 metrics aligned with the NASA JM1 defect dataset, and predicts each function's **Defect Risk %** with a
 leak-free `RandomForestClassifier` (`model.pkl`). For risky code, it explains **why it was flagged and how
 to fix it**.
@@ -69,7 +69,7 @@ to fix it**.
 ## Project Structure
 
 ```
-DevInsightFinal/
+PySight/
 ├── model.pkl                  # leak-free RandomForestClassifier (joblib, compressed)
 ├── backend/
 │   ├── app.py                 # Flask server + REST API, serves the frontend
@@ -98,7 +98,7 @@ python backend/app.py
 
 Open **http://127.0.0.1:5000**, then click **"Try sample_project.zip"** or upload your own `.zip` / `.py` file.
 
-Environment variables: `PORT` (default `5000`), `DEVINSIGHT_MODEL` (custom path to `model.pkl`).
+Environment variables: `PORT` (default `5000`), `PYSIGHT_MODEL` (custom path to `model.pkl`).
 
 ## API
 
@@ -116,6 +116,6 @@ python backend/extractor.py sample_project/order_processor.py
 
 ## Limitations & Future Work
 
-- **Cross-language domain shift:** NASA JM1 consists of C functions while DevInsight analyzes Python; probabilities should be interpreted as relative risk rankings alongside the AST/Radon diagnostics.
+- **Cross-language domain shift:** NASA JM1 consists of C functions while PySight analyzes Python; probabilities should be interpreted as relative risk rankings alongside the AST/Radon diagnostics.
 - **Static metrics only:** Structural metrics cannot detect semantic/logic bugs in short functions (e.g., off-by-one errors or wrong business formulas).
 - **Future Work:** Incorporate Git process metrics (code churn, contributor history) and fine-tune transformer models (e.g., CodeBERT) on native Python bug datasets such as **PyTraceBugs** or **BugsInPy**.

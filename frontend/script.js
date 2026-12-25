@@ -1,5 +1,5 @@
 /* ==========================================================================
-   DevInsight -- dashboard logic
+   PySight -- dashboard logic
    ========================================================================== */
 (() => {
   "use strict";
@@ -132,7 +132,7 @@ def chunk(items: list, size: int) -> list[list]:
       const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
       const next = cur === "light" ? "dark" : "light";
       document.documentElement.setAttribute("data-theme", next);
-      try { localStorage.setItem("devinsight-theme", next); } catch {}
+      try { localStorage.setItem("pysight-theme", next); } catch {}
     });
   }
 
@@ -544,7 +544,7 @@ def chunk(items: list, size: int) -> list[list]:
     const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "devinsight_report.json";
+    a.download = "pysight_report.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });

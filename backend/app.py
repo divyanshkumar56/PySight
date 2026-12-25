@@ -1,5 +1,5 @@
 """
-DevInsight - Flask backend.
+PySight - Flask backend.
 
 Serves the dashboard frontend and exposes the defect-prediction API:
     POST /api/analyze-zip    (multipart field "file": .zip project or single .py file)
@@ -35,7 +35,7 @@ from extractor import (
 
 ROOT_DIR = BASE_DIR.parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
-MODEL_PATH = Path(os.environ.get("DEVINSIGHT_MODEL", ROOT_DIR / "model.pkl"))
+MODEL_PATH = Path(os.environ.get("PYSIGHT_MODEL") or os.environ.get("DEVINSIGHT_MODEL") or ROOT_DIR / "model.pkl")
 SAMPLE_ZIP = ROOT_DIR / "sample_project.zip"
 
 IGNORED_DIRS = {
@@ -69,10 +69,10 @@ app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path="/static"
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 app.json.sort_keys = False  # keep RADON_15 metric order in responses
 
-print(f"[DevInsight] Loading model from {MODEL_PATH} ...")
+print(f"[PySight] Loading model from {MODEL_PATH} ...")
 _t0 = time.time()
 MODEL = load_model(MODEL_PATH)
-print(f"[DevInsight] Model loaded: {type(MODEL).__name__} "
+print(f"[PySight] Model loaded: {type(MODEL).__name__} "
       f"({getattr(MODEL, 'n_estimators', '?')} trees) in {time.time() - _t0:.1f}s")
 
 
@@ -271,7 +271,7 @@ def _download_github_zip(owner: str, repo: str, branch: str | None) -> tuple[byt
         candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/master", "master"))
         candidates.append((f"https://api.github.com/repos/{q_owner}/{q_repo}/zipball", "default"))
 
-    headers = {"User-Agent": "DevInsight-Analyzer/1.0"}
+    headers = {"User-Agent": "PySight-Analyzer/1.0"}
     last_status: int | None = None
 
     for url, used_branch in candidates:
@@ -382,6 +382,6 @@ def too_large(_):
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
-    print(f"[DevInsight] Dashboard running at http://127.0.0.1:{port}")
+    print(f"[PySight] Dashboard running at http://127.0.0.1:{port}")
     app.run(host="127.0.0.1", port=port, debug=False)
 
