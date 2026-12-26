@@ -107,7 +107,7 @@ def chunk(items: list, size: int) -> list[list]:
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
   const levelColor = (lvl) => ({ High: "var(--high)", Medium: "var(--medium)", Safe: "var(--safe)" }[lvl] || "var(--dim)");
-  const badge = (lvl) => `<span class="badge badge-${esc(String(lvl).toLowerCase())}">${esc(lvl)}${lvl === "Error" ? "" : " Risk"}</span>`;
+  const badge = (lvl) => `<span class="badge badge-${esc(String(lvl).toLowerCase())}">${esc(lvl)}${lvl === "Error" || lvl === "Safe" ? "" : " Risk"}</span>`;
 
   const ICONS = {
     chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
@@ -335,8 +335,8 @@ def chunk(items: list, size: int) -> list[list]:
     animateNumber($("#stat-medium"), s.medium_risk);
     animateNumber($("#stat-safe"), s.safe);
     animateNumber($("#stat-avg"), s.avg_risk, 1, "%");
-    $("#thr-label").textContent = s.threshold;
-    $("#med-thr-label").textContent = s.medium_threshold;
+    $("#thr-label").textContent = Number(s.threshold).toFixed(2);
+    $("#med-thr-label").textContent = Number(s.medium_threshold).toFixed(2);
 
     // Distribution bar
     const tot = Math.max(s.total_functions, 1);
