@@ -305,10 +305,18 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 }
 
 .brand-logo svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   stroke: currentColor;
   stroke-width: 2.5;
+}
+
+.brand-logo .logo-spine {
+  stroke: var(--accent-text);
+}
+
+.brand-logo .logo-wing {
+  stroke: var(--text);
 }
 
 .brand-text span {
