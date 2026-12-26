@@ -1441,6 +1441,12 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   border-color: var(--border);
 }
 
+.file-risk .badge,
+.fn-right .badge {
+  min-width: 104px;
+  justify-content: center;
+}
+
 .tag {
   font-family: var(--mono);
   font-size: 0.67rem;
