@@ -1,5 +1,7 @@
 # PySight — Software Defect Prediction for Python
 
+**Live Demo:** https://pysight.onrender.com
+
 PySight scans Python projects **function by function**, extracts the 15 calibrated Radon + AST software
 metrics aligned with the NASA JM1 defect dataset, and predicts each function's **Defect Risk %** with a
 leak-free `RandomForestClassifier` (`model.pkl`). For risky code, it explains **why it was flagged and how
@@ -75,13 +77,14 @@ PySight/
 │   ├── app.py                 # Flask server + REST API, serves the frontend
 │   └── extractor.py           # AST + calibrated Radon extraction, prediction, diagnostics
 ├── frontend/
-│   ├── index.html             # clean dark dashboard
-│   ├── style.css              # styling
-│   ├── script.js              # upload / paste / rendering logic
+│   ├── index.html             # dark & light dashboard (upload, GitHub URL, paste code)
+│   ├── style.css              # visual identity styling (dark default + light mode)
+│   ├── script.js              # upload / GitHub URL / paste / report rendering logic
 │   └── favicon.svg
 ├── sample_project/            # source files of the test sample (clean + spaghetti code)
 ├── sample_project.zip         # ready-to-upload test archive
 ├── scripts/build_sample_zip.py
+├── render.yaml                # Render Blueprint deployment config
 ├── requirements.txt
 └── README.md
 ```
@@ -103,6 +106,7 @@ Environment variables: `PORT` (default `5000`), `PYSIGHT_MODEL` (custom path to 
 ## API
 
 - `POST /api/analyze-zip` — Multipart form field `file` (`.zip` project or `.py` file).
+- `POST /api/analyze-github` — JSON `{"url": "https://github.com/owner/repo", "branch": "optional"}` (fetches public GitHub repo archives in memory).
 - `POST /api/analyze-code` — JSON `{"code": "...", "filename": "optional.py"}`.
 - `GET /api/health` — Model & server status.
 - `GET /api/model-info` — Model metadata & feature list.
