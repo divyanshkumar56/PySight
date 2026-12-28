@@ -38,7 +38,7 @@
   --safe: #34d399;
   --safe-bg: rgba(52, 211, 153, 0.09);
   --safe-border: rgba(52, 211, 153, 0.26);
-  --fix-bg: rgba(52, 211, 153, 0.055);
+  --fix-bg: #080a0f;
   --fix-border: rgba(52, 211, 153, 0.26);
   --high: #f43f5e;
   --high-bg: rgba(244, 63, 94, 0.09);
@@ -101,7 +101,7 @@
   --safe: #059669;
   --safe-bg: rgba(5, 150, 105, 0.075);
   --safe-border: rgba(5, 150, 105, 0.24);
-  --fix-bg: rgba(5, 150, 105, 0.055);
+  --fix-bg: #f7f8fb;
   --fix-border: rgba(5, 150, 105, 0.24);
   --high: #e11d48;
   --high-bg: rgba(225, 29, 72, 0.07);
