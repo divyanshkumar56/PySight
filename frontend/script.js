@@ -121,9 +121,11 @@ def chunk(items: list, size: int) -> list[list]:
   };
 
   // ---------- State ----------
+  const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
   let selectedFile = null;
   let lastReport = null;
   let currentFilter = "all";
+  let isAnalyzing = false;
 
   // ---------- Theme toggle ----------
   const themeBtn = $("#theme-toggle");
@@ -173,6 +175,10 @@ def chunk(items: list, size: int) -> list[list]:
       showError("Unsupported file type - please choose a .zip project or a .py file.");
       return;
     }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showError("File is too large (max 50 MB).");
+      return;
+    }
     hideError();
     selectedFile = file;
     $("#file-name").textContent = file.name;
@@ -186,6 +192,7 @@ def chunk(items: list, size: int) -> list[list]:
     fileInput.value = "";
     $("#file-chip").classList.add("hidden");
     $("#btn-analyze-file").disabled = true;
+    hideError();
   }
 
   fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
@@ -200,6 +207,8 @@ def chunk(items: list, size: int) -> list[list]:
 
   // ---------- API calls ----------
   async function postAnalysis(url, options, label, loadingTitle = "Analyzing code...") {
+    if (isAnalyzing) return;
+    isAnalyzing = true;
     hideError();
     $(".loading-title").textContent = loadingTitle;
     setLoading(true);
@@ -213,6 +222,7 @@ def chunk(items: list, size: int) -> list[list]:
     } catch (err) {
       showError(err.message || String(err));
     } finally {
+      isAnalyzing = false;
       setLoading(false);
     }
   }
@@ -251,9 +261,12 @@ def chunk(items: list, size: int) -> list[list]:
     }, url, "Fetching GitHub repository & analyzing code...");
   }
   $("#btn-analyze-github").addEventListener("click", analyzeGithub);
-  [ghUrlInput, ghBranchInput].forEach((inp) => inp.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); analyzeGithub(); }
-  }));
+  [ghUrlInput, ghBranchInput].forEach((inp) => {
+    inp.addEventListener("input", hideError);
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); analyzeGithub(); }
+    });
+  });
 
   const codeInput = $("#code-input");
   $("#btn-analyze-code").addEventListener("click", () => {
@@ -272,7 +285,7 @@ def chunk(items: list, size: int) -> list[list]:
     $("#editor-gutter").textContent = Array.from({ length: n }, (_, i) => i + 1).join("\n");
     $("#editor-gutter").scrollTop = codeInput.scrollTop;
   }
-  codeInput.addEventListener("input", updateGutter);
+  codeInput.addEventListener("input", () => { updateGutter(); hideError(); });
   codeInput.addEventListener("scroll", () => { $("#editor-gutter").scrollTop = codeInput.scrollTop; });
   codeInput.addEventListener("keydown", (e) => {
     if (e.key === "Tab") {
@@ -431,7 +444,7 @@ def chunk(items: list, size: int) -> list[list]:
         <div class="diag ${esc(d.severity)}">
           <div class="diag-ico">${ICONS[d.severity] || ICONS.low}</div>
           <div>
-            <div class="diag-title">${esc(d.title)}
+            <div class="diag-title"><span>${inlineCode(d.title)}</span>
               <span class="val">${esc(d.metric)} = ${esc(d.value)} &bull; target ${esc(d.threshold)}</span>
             </div>
             <p>${inlineCode(d.why)}</p>
@@ -466,7 +479,7 @@ def chunk(items: list, size: int) -> list[list]:
               <div class="risk-meter-fill" style="width:${risk}%;background:${levelColor(fn.risk_level)}"></div>
               <div class="risk-meter-thr" style="left:${thr * 100}%" title="Decision threshold ${thr}"></div>
             </div>
-            <div class="risk-meter-labels"><span>0%</span><span>Defect Risk ${risk.toFixed(2)}% &bull; P(defect) = ${fn.probability.toFixed(4)} &bull; threshold ${thr}</span><span>100%</span></div>
+            <div class="risk-meter-labels"><span>0%</span><span>Defect Risk ${risk.toFixed(2)}% &bull; P(defect) = ${fn.probability.toFixed(4)} &bull; threshold ${Number(thr).toFixed(2)}</span><span>100%</span></div>
           </div>
 
           <div class="sub-title">${ICONS.chart} Key Complexity Metrics</div>

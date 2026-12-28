@@ -549,7 +549,14 @@ def analyze_files(files: list[tuple[str, str]], model) -> dict[str, Any]:
         f["safe_count"] = sum(1 for x in funcs if x["risk_level"] == "Safe")
         f["max_risk"] = max((x["risk"] for x in funcs), default=0.0)
         f["avg_risk"] = round(sum(x["risk"] for x in funcs) / len(funcs), 2) if funcs else 0.0
-        f["risk_level"] = "Error" if f["error"] else risk_level(f["max_risk"] / 100)
+        if f["error"]:
+            f["risk_level"] = "Error"
+        elif f["high_risk_count"] > 0:
+            f["risk_level"] = "High"
+        elif f["medium_risk_count"] > 0:
+            f["risk_level"] = "Medium"
+        else:
+            f["risk_level"] = "Safe"
 
     # Riskiest files first; files that failed to parse sink to the bottom.
     file_entries.sort(key=lambda f: (f["error"] is None, f["max_risk"]), reverse=True)

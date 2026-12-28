@@ -1436,9 +1436,9 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 }
 
 .badge-error {
-  color: var(--muted);
-  background: var(--panel-2);
-  border-color: var(--border);
+  color: var(--high);
+  background: var(--high-bg);
+  border-color: var(--high-border);
 }
 
 .file-risk .badge,
