@@ -216,8 +216,14 @@ _GH_BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]+$")
 GITHUB_TIMEOUT_SEC = 25
 
 
-def _parse_github_url(raw_url: str, branch_override: str | None = None) -> tuple[str, str, str | None]:
-    """Validate and extract (owner, repo, branch) from a public GitHub URL or 'owner/repo'."""
+def _parse_github_url(
+    raw_url: str, branch_override: str | None = None
+) -> tuple[str, str, list[tuple[str, str | None]]]:
+    """Validate and extract (owner, repo, ref_candidates) from a public GitHub URL or 'owner/repo'.
+
+    Each item in ref_candidates is (branch_name, optional_subpath). An empty list means
+    auto-detect the repository's default branch.
+    """
     text = (raw_url or "").strip()
     if not text:
         raise ValueError("Please enter a public GitHub repository URL (e.g., https://github.com/owner/repo).")
@@ -241,40 +247,60 @@ def _parse_github_url(raw_url: str, branch_override: str | None = None) -> tuple
 
     owner = parts[0]
     repo = parts[1].removesuffix(".git")
-    branch = None
-    if len(parts) >= 4 and parts[2] == "tree":
-        branch = "/".join(parts[3:])
-
-    if branch_override and branch_override.strip():
-        branch = branch_override.strip()
 
     if not _GH_NAME_RE.match(owner) or not _GH_NAME_RE.match(repo) or owner in (".", "..") or repo in (".", ".."):
         raise ValueError("Invalid GitHub owner or repository name.")
-    if branch and (not _GH_BRANCH_RE.match(branch) or ".." in branch or branch.startswith("/")):
-        raise ValueError("Invalid branch name.")
 
-    return owner, repo, branch
+    if branch_override and branch_override.strip():
+        branch = branch_override.strip()
+        if not _GH_BRANCH_RE.match(branch) or ".." in branch or branch.startswith("/"):
+            raise ValueError("Invalid branch name.")
+        return owner, repo, [(branch, None)]
+
+    ref_candidates: list[tuple[str, str | None]] = []
+    if len(parts) >= 4 and parts[2] in ("tree", "blob"):
+        ref_parts = [urllib.parse.unquote(p) for p in parts[3:]]
+        if any(p in ("", ".", "..") or "\\" in p or "\x00" in p for p in ref_parts):
+            raise ValueError("Invalid branch or path in GitHub URL.")
+
+        is_blob = parts[2] == "blob"
+        max_depth = min(max(len(ref_parts) - (1 if is_blob else 0), 1), 3)
+        for depth in range(max_depth, 0, -1):
+            branch_cand = "/".join(ref_parts[:depth])
+            subpath_cand = "/".join(ref_parts[depth:]) or None
+            if _GH_BRANCH_RE.match(branch_cand) and ".." not in branch_cand and not branch_cand.startswith("/"):
+                ref_candidates.append((branch_cand, subpath_cand))
+
+        if not ref_candidates:
+            raise ValueError("Invalid branch name.")
+
+    return owner, repo, ref_candidates
 
 
-def _download_github_zip(owner: str, repo: str, branch: str | None) -> tuple[bytes, str]:
+def _download_github_zip(
+    owner: str, repo: str, ref_candidates: list[tuple[str, str | None]]
+) -> tuple[bytes, str, str | None]:
     """Download a public GitHub repo zip into memory with strict size and timeout caps."""
     q_owner = urllib.parse.quote(owner, safe="")
     q_repo = urllib.parse.quote(repo, safe="")
 
-    candidates: list[tuple[str, str]] = []
-    if branch:
-        q_branch = urllib.parse.quote(branch, safe="/")
-        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/{q_branch}", branch))
-        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/tags/{q_branch}", branch))
+    candidates: list[tuple[str, str, str | None]] = []
+    if ref_candidates:
+        for branch, subpath in ref_candidates:
+            q_branch = urllib.parse.quote(branch, safe="/")
+            candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/{q_branch}", branch, subpath))
+        for branch, subpath in ref_candidates:
+            q_branch = urllib.parse.quote(branch, safe="/")
+            candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/tags/{q_branch}", branch, subpath))
     else:
-        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/main", "main"))
-        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/master", "master"))
-        candidates.append((f"https://api.github.com/repos/{q_owner}/{q_repo}/zipball", "default"))
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/main", "main", None))
+        candidates.append((f"https://codeload.github.com/{q_owner}/{q_repo}/zip/refs/heads/master", "master", None))
+        candidates.append((f"https://api.github.com/repos/{q_owner}/{q_repo}/zipball", "default", None))
 
     headers = {"User-Agent": "PySight-Analyzer/1.0"}
     last_status: int | None = None
 
-    for url, used_branch in candidates:
+    for url, used_branch, used_subpath in candidates:
         req = urllib.request.Request(url, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=GITHUB_TIMEOUT_SEC) as resp:
@@ -290,7 +316,7 @@ def _download_github_zip(owner: str, repo: str, branch: str | None) -> tuple[byt
                             f"Repository archive exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit."
                         )
                     buf.write(chunk)
-                return buf.getvalue(), used_branch
+                return buf.getvalue(), used_branch, used_subpath
         except urllib.error.HTTPError as exc:
             last_status = exc.code
             if exc.code == 404:
@@ -302,8 +328,11 @@ def _download_github_zip(owner: str, repo: str, branch: str | None) -> tuple[byt
             raise RuntimeError(f"Could not reach GitHub: {exc.reason}") from exc
 
     if last_status == 404:
-        if branch:
-            raise FileNotFoundError(f"Repository '{owner}/{repo}' or branch '{branch}' not found (or repository is private).")
+        if ref_candidates:
+            shown_branch = ref_candidates[-1][0]
+            raise FileNotFoundError(
+                f"Repository '{owner}/{repo}' or branch '{shown_branch}' not found (or repository is private)."
+            )
         raise FileNotFoundError(f"Repository '{owner}/{repo}' not found (or repository is private).")
     raise RuntimeError("Failed to download repository archive from GitHub.")
 
@@ -322,6 +351,17 @@ def _strip_zip_root(files: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return files
 
 
+def _filter_subpath(files: list[tuple[str, str]], subpath: str | None) -> list[tuple[str, str]]:
+    """Restrict collected files to a specific folder or file inside the repository."""
+    if not subpath:
+        return files
+    prefix = subpath.strip("/")
+    if not prefix:
+        return files
+    prefix_slash = prefix + "/"
+    return [(p, src) for p, src in files if p == prefix or p.startswith(prefix_slash)]
+
+
 @app.post("/api/analyze-github")
 def analyze_github():
     payload = request.get_json(silent=True) or {}
@@ -329,12 +369,12 @@ def analyze_github():
     branch_override = payload.get("branch") if payload else request.form.get("branch")
 
     try:
-        owner, repo, branch = _parse_github_url(raw_url or "", branch_override)
+        owner, repo, ref_candidates = _parse_github_url(raw_url or "", branch_override)
     except ValueError as exc:
         return _error(str(exc), 400)
 
     try:
-        data, used_branch = _download_github_zip(owner, repo, branch)
+        data, used_branch, used_subpath = _download_github_zip(owner, repo, ref_candidates)
     except OverflowError as exc:
         return _error(str(exc), 413)
     except FileNotFoundError as exc:
@@ -349,14 +389,19 @@ def analyze_github():
     except ValueError as exc:
         return _error(str(exc), 413)
 
+    files = _strip_zip_root(files)
+    if used_subpath:
+        files = _filter_subpath(files, used_subpath)
+
     if not files:
+        target = f"{owner}/{repo}/{used_subpath}" if used_subpath else f"{owner}/{repo}"
         return _error(
-            f"No Python (.py) files found in {owner}/{repo} "
+            f"No Python (.py) files found in {target} "
             f"(ignored folders: {', '.join(sorted(IGNORED_DIRS))})."
         )
 
-    files = _strip_zip_root(files)
-    label = f"github:{owner}/{repo}" + (f" ({used_branch})" if used_branch != "default" else "")
+    target = f"{owner}/{repo}/{used_subpath}" if used_subpath else f"{owner}/{repo}"
+    label = f"github:{target}" + (f" ({used_branch})" if used_branch != "default" else "")
     return _run_analysis(files, label, stats)
 
 
