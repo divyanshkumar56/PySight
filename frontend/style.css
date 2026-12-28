@@ -1506,6 +1506,10 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   border-left-color: var(--safe);
 }
 
+.file-card.lvl-Error>.file-head {
+  border-left-color: var(--high);
+}
+
 .file-head:hover {
   background: var(--row-hover);
 }
@@ -1758,6 +1762,8 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 .risk-meter-labels {
   display: flex;
   justify-content: space-between;
+  gap: 8px;
+  text-align: center;
   font-family: var(--mono);
   font-size: 0.68rem;
   color: var(--dim);
@@ -1947,7 +1953,8 @@ details.src {
 }
 
 details.src summary {
-  display: inline-block;
+  display: list-item;
+  width: fit-content;
   cursor: pointer;
   font-family: var(--mono);
   color: var(--accent-text);
@@ -1985,6 +1992,14 @@ details.src summary:hover {
   padding: 0 12px;
   white-space: pre;
   vertical-align: top;
+}
+
+.code-view tr:first-child td {
+  padding-top: 8px;
+}
+
+.code-view tr:last-child td {
+  padding-bottom: 8px;
 }
 
 .code-view td.ln {
@@ -2064,8 +2079,17 @@ details.src summary:hover {
     padding: 0 16px;
   }
 
+  .topbar-inner {
+    gap: 10px;
+  }
+
   .nav {
     display: none;
+  }
+
+  .file-risk .badge,
+  .fn-right .badge {
+    min-width: 86px;
   }
 
   .hero-copy {
