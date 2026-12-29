@@ -507,6 +507,11 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   background: var(--panel-2);
 }
 
+.btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .btn-link {
   color: var(--muted);
   padding-left: 8px;
