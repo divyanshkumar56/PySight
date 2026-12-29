@@ -511,7 +511,8 @@ def analyze_files(files: list[tuple[str, str]], model) -> dict[str, Any]:
         try:
             units = extract_units(code)
         except SyntaxError as exc:
-            entry["error"] = f"SyntaxError: {exc.msg} (line {exc.lineno})"
+            loc_note = f" (line {exc.lineno})" if exc.lineno is not None else ""
+            entry["error"] = f"SyntaxError: {exc.msg}{loc_note}"
             units = []
         except Exception as exc:  # pragma: no cover - defensive
             entry["error"] = f"{type(exc).__name__}: {exc}"

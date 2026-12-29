@@ -2077,6 +2077,10 @@ details.src summary:hover {
   .metrics-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .metrics-grid .metric:last-child {
+    grid-column: span 2;
+  }
 }
 
 @media (max-width: 640px) {
