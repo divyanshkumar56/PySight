@@ -1804,6 +1804,9 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 }
 
 .metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: var(--sub-panel);
   padding: 9px 12px;
   cursor: help;
