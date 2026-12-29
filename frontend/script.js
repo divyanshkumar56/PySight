@@ -519,7 +519,7 @@ def chunk(items: list, size: int) -> list[list]:
               <div class="risk-meter-fill" style="width:${risk}%;background:${levelColor(fn.risk_level)}"></div>
               <div class="risk-meter-thr" style="left:${thr * 100}%" title="Decision threshold ${thr}"></div>
             </div>
-            <div class="risk-meter-labels"><span>0%</span><span>Defect Risk ${risk.toFixed(2)}% &bull; P(defect) = ${fn.probability.toFixed(4)} &bull; threshold ${Number(thr).toFixed(2)}</span><span>100%</span></div>
+            <div class="risk-meter-labels"><span>0%</span><span>Defect Risk ${risk.toFixed(2)}% &bull; P(defect) = ${fn.probability.toFixed(4)}<span class="rm-sep"> &bull; </span><span class="rm-thr">threshold ${Number(thr).toFixed(2)}</span></span><span>100%</span></div>
           </div>
 
           <div class="sub-title">${ICONS.chart} Key Complexity Metrics</div>

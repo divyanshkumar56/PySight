@@ -1796,8 +1796,9 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
-  background: var(--border);
+  grid-auto-rows: 1fr;
+  gap: 0;
+  background: var(--sub-panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -1810,6 +1811,11 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   background: var(--sub-panel);
   padding: 9px 12px;
   cursor: help;
+  border-right: 1px solid var(--border);
+}
+
+.metric:last-child {
+  border-right: none;
 }
 
 .metric.warn {
@@ -2078,8 +2084,17 @@ details.src summary:hover {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .metrics-grid .metric:last-child {
-    grid-column: span 2;
+  .metrics-grid .metric {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .metrics-grid .metric:nth-child(3n) {
+    border-right: none;
+  }
+
+  .metrics-grid .metric:nth-child(n + 4) {
+    border-bottom: none;
   }
 }
 
@@ -2159,8 +2174,25 @@ details.src summary:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .metrics-grid .metric:last-child {
-    grid-column: 1 / -1;
+  .metrics-grid .metric {
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .metrics-grid .metric:nth-child(3n) {
+    border-right: 1px solid var(--border);
+  }
+
+  .metrics-grid .metric:nth-child(2n) {
+    border-right: none;
+  }
+
+  .metrics-grid .metric:nth-child(n + 4) {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .metrics-grid .metric:nth-child(n + 5) {
+    border-bottom: none;
   }
 
   .toolbar {
@@ -2199,10 +2231,19 @@ details.src summary:hover {
     row-gap: 4px;
   }
 
-  .risk-meter-labels span:nth-child(2) {
+  .risk-meter-labels > span:nth-child(2) {
     order: 3;
     flex-basis: 100%;
     text-align: center;
+  }
+
+  .rm-sep {
+    display: none;
+  }
+
+  .rm-thr {
+    display: block;
+    margin-top: 2px;
   }
 
   .mini {
