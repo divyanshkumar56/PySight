@@ -106,6 +106,7 @@ def chunk(items: list, size: int) -> list[list]:
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => (
     { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+  const fmtLines = (n) => `${n.toLocaleString()} ${n === 1 ? "line" : "lines"}`;
   const levelColor = (lvl) => ({ High: "var(--high)", Medium: "var(--medium)", Safe: "var(--safe)" }[lvl] || "var(--dim)");
   const badge = (lvl) => `<span class="badge badge-${esc(String(lvl).toLowerCase())}">${esc(lvl)}${lvl === "Error" || lvl === "Safe" ? "" : " Risk"}</span>`;
 
@@ -165,7 +166,11 @@ def chunk(items: list, size: int) -> list[list]:
 
   // ---------- Tabs ----------
   $$(".tab").forEach((tab) => tab.addEventListener("click", () => {
-    $$(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+    $$(".tab").forEach((t) => {
+      const active = t === tab;
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", String(active));
+    });
     $("#tab-upload").classList.toggle("hidden", tab.dataset.tab !== "upload");
     $("#tab-github").classList.toggle("hidden", tab.dataset.tab !== "github");
     $("#tab-paste").classList.toggle("hidden", tab.dataset.tab !== "paste");
@@ -192,7 +197,7 @@ def chunk(items: list, size: int) -> list[list]:
     $("#file-name").textContent = file.name;
     $("#file-size").textContent = fmtBytes(file.size);
     $("#file-chip").classList.remove("hidden");
-    $("#btn-analyze-file").disabled = false;
+    $("#btn-analyze-file").disabled = isAnalyzing;
   }
 
   function clearFile() {
@@ -360,7 +365,7 @@ def chunk(items: list, size: int) -> list[list]:
     if (meta.ignored_files) extras.push(`${meta.ignored_files} file(s) in ignored folders skipped`);
     if (s.files_with_errors) extras.push(`${s.files_with_errors} file(s) could not be parsed`);
     $("#results-meta").innerHTML =
-      `Source: ${esc(label)} &bull; ${s.total_loc.toLocaleString()} lines &bull; analyzed in ${esc(meta.elapsed_ms ?? "?")} ms` +
+      `Source: ${esc(label)} &bull; ${fmtLines(s.total_loc)} &bull; analyzed in ${esc(meta.elapsed_ms ?? "?")} ms` +
       (extras.length ? ` &bull; ${extras.map(esc).join(" &bull; ")}` : "");
 
     // Health ring
@@ -419,8 +424,8 @@ def chunk(items: list, size: int) -> list[list]:
     const lvl = file.risk_level;
     const openByDefault = lvl === "High" || idx === 0;
     const sub = file.error
-      ? `<span>${file.loc} lines</span><span>parse error</span>`
-      : `<span>${file.loc} lines</span><span>${file.function_count} unit(s)</span>` +
+      ? `<span>${fmtLines(file.loc)}</span><span>parse error</span>`
+      : `<span>${fmtLines(file.loc)}</span><span>${file.function_count} unit(s)</span>` +
       (file.high_risk_count ? `<span class="h">${file.high_risk_count} high</span>` : "") +
       (file.medium_risk_count ? `<span class="m">${file.medium_risk_count} medium</span>` : "") +
       (file.safe_count ? `<span class="s">${file.safe_count} safe</span>` : "");

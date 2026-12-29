@@ -1672,6 +1672,7 @@ main.container:not(:has(.results:not(.hidden), .loading:not(.hidden))) .hero {
   font-weight: 500;
   font-size: 0.82rem;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .fn-lines {
@@ -2094,11 +2095,30 @@ details.src summary:hover {
   }
 
   .hero-copy {
-    padding: 24px 18px;
+    padding: 32px 18px 24px;
+  }
+
+  .hero-copy::before {
+    top: 12px;
+    left: 12px;
   }
 
   .hero h1 {
     font-size: 1.85rem;
+  }
+
+  .tab {
+    flex: 1 1 auto;
+    padding: 11px 6px;
+    font-size: 0.7rem;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .tab svg {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
   }
 
   .tab-body {
@@ -2113,6 +2133,13 @@ details.src summary:hover {
     padding: 0 16px 36px;
   }
 
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 24px 0 16px;
+  }
+
   .gh-row {
     grid-template-columns: 1fr;
   }
@@ -2125,6 +2152,32 @@ details.src summary:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .metrics-grid .metric:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .chips {
+    align-self: flex-start;
+  }
+
+  .toolbar-right {
+    width: 100%;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+
+  .search input {
+    width: 100%;
+  }
+
   .fn-head {
     padding-left: 16px;
   }
@@ -2134,11 +2187,18 @@ details.src summary:hover {
     padding-right: 16px;
   }
 
-  .mini {
-    display: none;
+  .risk-meter-labels {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 
-  .search input {
-    width: 150px;
+  .risk-meter-labels span:nth-child(2) {
+    order: 3;
+    flex-basis: 100%;
+    text-align: center;
+  }
+
+  .mini {
+    display: none;
   }
 }
