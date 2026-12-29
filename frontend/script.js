@@ -215,7 +215,12 @@ def chunk(items: list, size: int) -> list[list]:
     try {
       const res = await fetch(url, options);
       let data;
-      try { data = await res.json(); } catch { throw new Error(`Server returned ${res.status} ${res.statusText}`); }
+      try { data = await res.json(); } catch {
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new Error("Server is waking up - please try again in a few seconds.");
+        }
+        throw new Error(`Server returned ${res.status} ${res.statusText}`);
+      }
       if (!res.ok || data.error) throw new Error(data.error || `Request failed (${res.status})`);
       lastReport = data;
       renderReport(data, data.meta?.source || label);
@@ -236,16 +241,31 @@ def chunk(items: list, size: int) -> list[list]:
   $("#btn-analyze-file").addEventListener("click", () => selectedFile && analyzeFile(selectedFile));
 
   $("#btn-sample").addEventListener("click", async () => {
+    if (isAnalyzing) return;
+    isAnalyzing = true;
+    hideError();
+    $(".loading-title").textContent = "Loading sample project...";
+    setLoading(true);
+    let file = null;
     try {
       const res = await fetch("/sample_project.zip");
-      if (!res.ok) throw new Error("sample_project.zip not found on the server.");
+      if (!res.ok) {
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new Error("Server is waking up - please try again in a few seconds.");
+        }
+        throw new Error("sample_project.zip not found on the server.");
+      }
       const blob = await res.blob();
-      const file = new File([blob], "sample_project.zip", { type: "application/zip" });
+      file = new File([blob], "sample_project.zip", { type: "application/zip" });
       setFile(file);
-      analyzeFile(file);
     } catch (err) {
-      showError(err.message);
+      isAnalyzing = false;
+      setLoading(false);
+      showError(err.message || String(err));
+      return;
     }
+    isAnalyzing = false;
+    analyzeFile(file);
   });
 
   const ghUrlInput = $("#github-url");
