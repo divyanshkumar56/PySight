@@ -11,6 +11,7 @@ Serves the dashboard frontend and exposes the defect-prediction API:
 
 from __future__ import annotations
 
+import http.client
 import io
 import os
 import re
@@ -20,6 +21,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path, PurePosixPath
 
 from flask import Flask, jsonify, request, send_from_directory
@@ -89,8 +91,14 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+class ZipReadError(Exception):
+    """User-facing error while reading entries inside a zip archive."""
+
+
 def _is_ignored(path: str) -> bool:
     parts = PurePosixPath(path.replace("\\", "/")).parts
+    if not parts:
+        return True
     return any(p in IGNORED_DIRS for p in parts[:-1]) or parts[-1].startswith("._")
 
 
@@ -117,7 +125,15 @@ def _collect_from_zip(data: bytes) -> tuple[list[tuple[str, str]], dict]:
             total += info.file_size
             if total > MAX_TOTAL_UNCOMPRESSED:
                 raise ValueError("Archive is too large to analyze (uncompressed size limit exceeded).")
-            files.append((name, _decode(zf.read(info))))
+            try:
+                raw_bytes = zf.read(info)
+            except RuntimeError as exc:
+                raise ZipReadError("Password-protected or unreadable zip archives are not supported.") from exc
+            except NotImplementedError as exc:
+                raise ZipReadError("This zip uses an unsupported compression method. Please re-zip with standard compression.") from exc
+            except (zlib.error, EOFError) as exc:
+                raise ZipReadError("The zip archive appears to be corrupted or truncated.") from exc
+            files.append((name, _decode(raw_bytes)))
             if len(files) >= MAX_PY_FILES:
                 break
     files.sort(key=lambda x: x[0])
@@ -194,6 +210,8 @@ def analyze_zip():
 
     lower = filename.lower()
     if lower.endswith(".py"):
+        if len(data) > MAX_FILE_BYTES:
+            return _error(f"Python file is too large (max {MAX_FILE_BYTES // (1024 * 1024)} MB).", 413)
         return _run_analysis([(Path(filename).name, _decode(data))], filename)
 
     if lower.endswith(".zip") or zipfile.is_zipfile(io.BytesIO(data)):
@@ -201,6 +219,8 @@ def analyze_zip():
             files, stats = _collect_from_zip(data)
         except zipfile.BadZipFile:
             return _error("The uploaded file is not a valid .zip archive.")
+        except ZipReadError as exc:
+            return _error(str(exc), 400)
         except ValueError as exc:
             return _error(str(exc), 413)
         if not files:
@@ -228,13 +248,14 @@ def _parse_github_url(
     if not text:
         raise ValueError("Please enter a public GitHub repository URL (e.g., https://github.com/owner/repo).")
 
-    # Allow shorthand 'owner/repo'
-    if "://" not in text and not text.lower().startswith("github.com/"):
+    # Allow shorthand 'owner/repo' or scheme-less 'github.com/...' / 'www.github.com/...'
+    lower_text = text.lower()
+    if "://" not in text and not lower_text.startswith(("github.com/", "www.github.com/")):
         if text.count("/") == 1 and _GH_NAME_RE.match(text.split("/")[0]) and _GH_NAME_RE.match(text.split("/")[1].removesuffix(".git")):
             text = f"https://github.com/{text}"
         else:
             raise ValueError("Invalid GitHub URL. Use https://github.com/owner/repo or owner/repo.")
-    elif text.lower().startswith("github.com/"):
+    elif lower_text.startswith(("github.com/", "www.github.com/")):
         text = "https://" + text
 
     parsed = urllib.parse.urlparse(text)
@@ -326,6 +347,8 @@ def _download_github_zip(
             raise RuntimeError(f"GitHub returned HTTP {exc.code} while fetching the repository.") from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"Could not reach GitHub: {exc.reason}") from exc
+        except (TimeoutError, http.client.HTTPException) as exc:
+            raise RuntimeError("GitHub timed out or dropped the connection. Please try again.") from exc
 
     if last_status == 404:
         if ref_candidates:
@@ -384,7 +407,7 @@ def analyze_github():
 
     try:
         files, stats = _collect_from_zip(data)
-    except zipfile.BadZipFile:
+    except (zipfile.BadZipFile, ZipReadError):
         return _error("GitHub returned an invalid archive. Please check the repository URL.", 502)
     except ValueError as exc:
         return _error(str(exc), 413)

@@ -139,19 +139,27 @@ def chunk(items: list, size: int) -> list[list]:
   }
 
   // ---------- Analyzer status ----------
-  async function checkHealth() {
+  function setStatus(state, text) {
     const el = $("#model-status");
+    if (!el) return;
+    el.classList.toggle("ok", state === "ok");
+    el.classList.toggle("err", state === "err");
+    $(".label", el).textContent = text;
+  }
+
+  async function checkHealth(canRetry = true) {
     try {
       const res = await fetch("/api/health");
       if (!res.ok) throw new Error("unhealthy");
       await res.json();
-      el.classList.remove("err");
-      el.classList.add("ok");
-      $(".label", el).textContent = "Analyzer Ready";
+      setStatus("ok", "Analyzer Ready");
     } catch {
-      el.classList.remove("ok");
-      el.classList.add("err");
-      $(".label", el).textContent = "Backend offline";
+      if (canRetry) {
+        setStatus("pending", "Waking up...");
+        setTimeout(() => checkHealth(false), 5000);
+      } else {
+        setStatus("err", "Backend offline");
+      }
     }
   }
 
@@ -222,10 +230,14 @@ def chunk(items: list, size: int) -> list[list]:
         throw new Error(`Server returned ${res.status} ${res.statusText}`);
       }
       if (!res.ok || data.error) throw new Error(data.error || `Request failed (${res.status})`);
+      setStatus("ok", "Analyzer Ready");
       lastReport = data;
       renderReport(data, data.meta?.source || label);
     } catch (err) {
-      showError(err.message || String(err));
+      const msg = err instanceof TypeError
+        ? "Could not reach the server - check your connection or try again."
+        : (err.message || String(err));
+      showError(msg);
     } finally {
       isAnalyzing = false;
       setLoading(false);
@@ -261,7 +273,10 @@ def chunk(items: list, size: int) -> list[list]:
     } catch (err) {
       isAnalyzing = false;
       setLoading(false);
-      showError(err.message || String(err));
+      const msg = err instanceof TypeError
+        ? "Could not reach the server - check your connection or try again."
+        : (err.message || String(err));
+      showError(msg);
       return;
     }
     isAnalyzing = false;
