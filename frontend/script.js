@@ -363,6 +363,8 @@ def chunk(items: list, size: int) -> list[list]:
 
     const extras = [];
     if (meta.ignored_files) extras.push(`${meta.ignored_files} file(s) in ignored folders skipped`);
+    if (meta.skipped_large_files) extras.push(`${meta.skipped_large_files} large file(s) skipped`);
+    if (meta.truncated) extras.push("capped at 3,000 files");
     if (s.files_with_errors) extras.push(`${s.files_with_errors} file(s) could not be parsed`);
     $("#results-meta").innerHTML =
       `Source: ${esc(label)} &bull; ${fmtLines(s.total_loc)} &bull; analyzed in ${esc(meta.elapsed_ms ?? "?")} ms` +

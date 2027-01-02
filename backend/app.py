@@ -102,18 +102,36 @@ def _is_ignored(path: str) -> bool:
     return any(p in IGNORED_DIRS for p in parts[:-1]) or parts[-1].startswith("._")
 
 
-def _collect_from_zip(data: bytes) -> tuple[list[tuple[str, str]], dict]:
+def _collect_from_zip(
+    data: bytes, strip_root: bool = False, subpath: str | None = None
+) -> tuple[list[tuple[str, str]], dict]:
     """Read .py files from a zip archive in memory (never extracted to disk)."""
     files: list[tuple[str, str]] = []
-    stats = {"ignored": 0, "skipped_large": 0, "non_python": 0}
+    stats = {"ignored": 0, "skipped_large": 0, "non_python": 0, "truncated": False}
     total = 0
+    prefix = subpath.strip("/") if subpath else ""
+    prefix_slash = prefix + "/" if prefix else ""
+
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        for info in zf.infolist():
-            if info.is_dir():
-                continue
+        infos = [i for i in zf.infolist() if not i.is_dir()]
+        use_strip = False
+        if strip_root and infos:
+            roots = {
+                PurePosixPath(i.filename.replace("\\", "/")).parts[0]
+                for i in infos
+                if len(PurePosixPath(i.filename.replace("\\", "/")).parts) > 1
+            }
+            use_strip = len(roots) == 1
+
+        for info in infos:
             name = info.filename.replace("\\", "/")
+            if use_strip:
+                parts = PurePosixPath(name).parts
+                name = "/".join(parts[1:]) if len(parts) > 1 else name
+            if prefix and not (name == prefix or name.startswith(prefix_slash)):
+                continue
             if _is_ignored(name):
-                if name.endswith(".py"):
+                if name.lower().endswith(".py"):
                     stats["ignored"] += 1
                 continue
             if not name.lower().endswith(".py"):
@@ -122,6 +140,9 @@ def _collect_from_zip(data: bytes) -> tuple[list[tuple[str, str]], dict]:
             if info.file_size > MAX_FILE_BYTES:
                 stats["skipped_large"] += 1
                 continue
+            if len(files) >= MAX_PY_FILES:
+                stats["truncated"] = True
+                break
             total += info.file_size
             if total > MAX_TOTAL_UNCOMPRESSED:
                 raise ValueError("Archive is too large to analyze (uncompressed size limit exceeded).")
@@ -134,8 +155,6 @@ def _collect_from_zip(data: bytes) -> tuple[list[tuple[str, str]], dict]:
             except (zlib.error, EOFError) as exc:
                 raise ZipReadError("The zip archive appears to be corrupted or truncated.") from exc
             files.append((name, _decode(raw_bytes)))
-            if len(files) >= MAX_PY_FILES:
-                break
     files.sort(key=lambda x: x[0])
     return files, stats
 
@@ -149,6 +168,7 @@ def _run_analysis(files: list[tuple[str, str]], source_name: str, stats: dict | 
         "ignored_files": (stats or {}).get("ignored", 0),
         "skipped_large_files": (stats or {}).get("skipped_large", 0),
         "non_python_files": (stats or {}).get("non_python", 0),
+        "truncated": bool((stats or {}).get("truncated", False)),
         "ignored_dirs": sorted(IGNORED_DIRS),
     }
     return jsonify(report)
@@ -360,36 +380,30 @@ def _download_github_zip(
     raise RuntimeError("Failed to download repository archive from GitHub.")
 
 
-def _strip_zip_root(files: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """Strip GitHub's auto-prepended '<repo>-<branch>/' folder prefix from zip paths."""
-    if not files:
-        return files
-    roots = {PurePosixPath(p).parts[0] for p, _ in files if len(PurePosixPath(p).parts) > 1}
-    if len(roots) == 1:
-        cleaned = []
-        for p, src in files:
-            parts = PurePosixPath(p).parts
-            cleaned.append(("/".join(parts[1:]) if len(parts) > 1 else p, src))
-        return cleaned
-    return files
-
-
-def _filter_subpath(files: list[tuple[str, str]], subpath: str | None) -> list[tuple[str, str]]:
-    """Restrict collected files to a specific folder or file inside the repository."""
-    if not subpath:
-        return files
-    prefix = subpath.strip("/")
-    if not prefix:
-        return files
-    prefix_slash = prefix + "/"
-    return [(p, src) for p, src in files if p == prefix or p.startswith(prefix_slash)]
+def _get_json_dict() -> dict:
+    """Return parsed JSON object or empty dict; raise ValueError if JSON body is not an object."""
+    raw = request.get_json(silent=True)
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Request body must be a JSON object.")
+    return raw
 
 
 @app.post("/api/analyze-github")
 def analyze_github():
-    payload = request.get_json(silent=True) or {}
-    raw_url = payload.get("url") if payload else request.form.get("url")
-    branch_override = payload.get("branch") if payload else request.form.get("branch")
+    try:
+        payload = _get_json_dict()
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+    raw_url = payload.get("url") if "url" in payload else request.form.get("url")
+    branch_override = payload.get("branch") if "branch" in payload else request.form.get("branch")
+
+    if raw_url is not None and not isinstance(raw_url, str):
+        return _error("Field 'url' must be a string.", 400)
+    if branch_override is not None and not isinstance(branch_override, str):
+        return _error("Field 'branch' must be a string.", 400)
 
     try:
         owner, repo, ref_candidates = _parse_github_url(raw_url or "", branch_override)
@@ -406,15 +420,11 @@ def analyze_github():
         return _error(str(exc), 502)
 
     try:
-        files, stats = _collect_from_zip(data)
+        files, stats = _collect_from_zip(data, strip_root=True, subpath=used_subpath)
     except (zipfile.BadZipFile, ZipReadError):
         return _error("GitHub returned an invalid archive. Please check the repository URL.", 502)
     except ValueError as exc:
         return _error(str(exc), 413)
-
-    files = _strip_zip_root(files)
-    if used_subpath:
-        files = _filter_subpath(files, used_subpath)
 
     if not files:
         target = f"{owner}/{repo}/{used_subpath}" if used_subpath else f"{owner}/{repo}"
@@ -430,11 +440,16 @@ def analyze_github():
 
 @app.post("/api/analyze-code")
 def analyze_code_route():
-    payload = request.get_json(silent=True) or {}
-    code = payload.get("code") if payload else None
-    if code is None:
-        code = request.form.get("code")
-    filename = (payload.get("filename") if payload else None) or request.form.get("filename") or "pasted_code.py"
+    try:
+        payload = _get_json_dict()
+    except ValueError as exc:
+        return _error(str(exc), 400)
+
+    code = payload.get("code") if "code" in payload else request.form.get("code")
+    raw_filename = payload.get("filename") if "filename" in payload else request.form.get("filename")
+    if raw_filename is not None and not isinstance(raw_filename, str):
+        return _error("Field 'filename' must be a string.", 400)
+    filename = (raw_filename or "").strip() or "pasted_code.py"
 
     if not isinstance(code, str) or not code.strip():
         return _error("Please provide some Python code to analyze.")
